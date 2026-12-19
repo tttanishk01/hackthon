@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Crisis Manager — Festival Disruption Planner</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">CM</div>
+        <div>
+          <div class="brand-tag">Problem 3 · The Crisis Manager</div>
+          <h1 id="problem-title">Festival Crisis Command Center</h1>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <select id="dataset-select" class="select-input" aria-label="Dataset">
+          <option value="full">Full Festival (30 Events · 10 Venues · 50 Vols · INR 5L → 30% Drop INR 3.5L)</option>
+          <option value="demo">Demo Case (INR 5L → 30% Drop INR 3.5L · 200-Seat Workshop: 220 vs 120)</option>
+        </select>
+
+        <label class="btn" style="display:inline-flex;align-items:center;gap:6px;">
+          Upload JSON / CSV
+          <input id="file-upload" type="file" accept=".json,.csv" hidden />
+        </label>
+
+        <button id="btn-custom-crisis" class="btn btn-amber">+ Inject Disruption</button>
+        <button id="btn-reset" class="btn">Reset</button>
+        <button id="btn-download-input" class="btn">Download Input (.json)</button>
+        <button id="btn-export-md" class="btn btn-primary">Export Report (.md)</button>
+        <button id="btn-export-csv" class="btn">Export CSV</button>
+        <button id="btn-export-json" class="btn">Export JSON</button>
+      </div>
+    </header>
+
+    <!-- Sequential Crisis Timeline -->
+    <section id="timeline-bar" class="timeline-bar"></section>
+
+    <!-- Active Step Banner & Feasibility Audit -->
+    <section class="impact-banner">
+      <div>
+        <strong id="banner-title">Step 0</strong>
+        <p id="banner-desc"></p>
+      </div>
+      <div id="audit-badge" class="audit-badge audit-ok">0 VIOLATIONS · 100% FEASIBLE</div>
+    </section>
+
+    <!-- KPI Cards & 100-Point Case Score -->
+    <section class="metrics-grid">
+      <div class="kpi-cards" id="kpi-cards"></div>
+      <div class="score-panel" id="score-panel"></div>
+    </section>
+
+    <!-- Workspace Tabs -->
+    <div class="tabs-bar">
+      <div class="tab-buttons">
+        <button class="tab-btn active" data-tab="schedule">Revised Schedule</button>
+        <button class="tab-btn" data-tab="matrix">Timetable &amp; Room Matrix</button>
+        <button class="tab-btn" data-tab="changelog">Change Log &amp; Impact</button>
+        <button class="tab-btn" data-tab="resources">Volunteers &amp; Venues</button>
+        <button class="tab-btn" data-tab="inputs">Input Data &amp; Spec</button>
+      </div>
+      <div class="filter-group" id="schedule-filters">
+        <select id="status-filter" class="select-input">
+          <option value="all">All Statuses</option>
+          <option value="completed">Completed (Locked)</option>
+          <option value="scheduled">Scheduled (Upcoming)</option>
+          <option value="moved">Moved / Relocated</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <input id="search-input" class="search-input" type="text" placeholder="Search event ID, room, speaker..." />
+      </div>
+    </div>
+
+    <main id="tab-content" class="panel"></main>
+  </div>
+
+  <!-- Custom Disruption Modal -->
+  <div id="crisis-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="margin:0;font-size:18px;">Inject Live Disruption Update</h2>
+        <button id="btn-close-modal" class="btn" style="padding:5px 10px;">✕</button>
+      </div>
+      <p style="margin:6px 0 0;font-size:13px;color:var(--muted);">
+        Appends a new sequential crisis update after the current timeline. Completed slots remain fixed.
+      </p>
+      <form id="crisis-form" class="form-grid">
+        <label class="form-field full">
+          Update Title
+          <input id="upd-title" type="text" value="Emergency Disruption Update" required />
+        </label>
+        <label class="form-field">
+          Complete Events Through Slot
+          <select id="upd-complete-slot"></select>
+        </label>
+        <label class="form-field">
+          Budget Drop (%)
+          <input id="upd-budget-pct" type="number" min="0" max="90" value="0" />
+        </label>
+        <label class="form-field">
+          Budget Drop (Fixed INR)
+          <input id="upd-budget-amt" type="number" min="0" step="1000" value="0" />
+        </label>
+        <label class="form-field">
+          Cancel Speaker (exact name)
+          <input id="upd-speaker" type="text" placeholder="e.g. Arjun Verma" />
+        </label>
+        <label class="form-field full">
+          Close Venues (comma-separated IDs)
+          <input id="upd-venues" type="text" placeholder="e.g. V02, V03" />
+        </label>
+        <label class="form-field full">
+          Cancel Event IDs (comma-separated)
+          <input id="upd-events" type="text" placeholder="e.g. EVT-14, EVT-18" />
+        </label>
+        <div class="form-field full" style="flex-direction:row;justify-content:flex-end;gap:10px;margin-top:6px;">
+          <button type="button" id="btn-cancel-modal" class="btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Apply &amp; Re-Optimize</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./datasets.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
