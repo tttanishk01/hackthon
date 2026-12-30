@@ -67,20 +67,10 @@
     container.innerHTML = state.snapshots
       .map((s, idx) => {
         const activeCls = idx === state.selectedStep ? "active" : "";
-        const pillText = idx === 0 ? "Baseline" : `Update ${idx}`;
-        return `
-          <button class="step-card ${activeCls}" data-step="${idx}">
-            <div class="step-pill">
-              <span>${pillText}</span>
-              <span>· ${s.score.total_score}/100</span>
-            </div>
-            <div class="step-title">${esc(s.step_title)}</div>
-            <div class="step-meta">
-              <span>${s.active_events_count}/${s.rows.length} active</span>
-              <span>${formatINR(s.total_spend)} / ${formatINR(s.budget_limit)}</span>
-            </div>
-          </button>
-        `;
+        return `<button class="step-card ${activeCls}" data-step="${idx}" aria-pressed="${idx === state.selectedStep}">
+            <span class="step-pill">${idx === 0 ? "Original plan" : `Change ${idx}`}</span>
+            <span class="step-title">${esc(s.step_title)}</span>
+          </button>`;
       })
       .join("");
 
@@ -93,53 +83,24 @@
   }
 
   function renderBanner(snap) {
-    document.getElementById("banner-title").textContent = `Step ${snap.step_index}: ${snap.step_title}`;
+    document.getElementById("banner-title").textContent = snap.step_title;
     document.getElementById("banner-desc").textContent = `${snap.step_description} — ${snap.impact_summary.headline}`;
     const badge = document.getElementById("audit-badge");
     if (snap.score.infeasible_count === 0 && snap.score.audit_violations.length === 0) {
       badge.className = "audit-badge audit-ok";
-      badge.textContent = "0 VIOLATIONS · 100% FEASIBLE";
+      badge.textContent = "✓ Plan works, no clashes";
     } else {
       badge.className = "audit-badge audit-fail";
-      badge.textContent = `${snap.score.audit_violations.length} VIOLATIONS · CHECK AUDIT`;
+      badge.textContent = `${snap.score.audit_violations.length || snap.score.infeasible_count} problems to fix`;
     }
   }
 
   function renderKPIs(snap) {
-    const pctBudget = snap.budget_limit > 0 ? Math.round((snap.total_spend / snap.budget_limit) * 100) : 0;
-    const totalUnassigned = snap.unique_unassigned_volunteers.length;
-    const totalVols = state.problem.volunteers.length;
     const kpis = [
-      {
-        label: "Active Events",
-        value: `${snap.active_events_count} / ${snap.rows.length}`,
-        sub: `${snap.completed_events_count} completed locked · ${snap.cancelled_events_count} cancelled`,
-      },
-      {
-        label: "Total Spend vs Budget",
-        value: formatINR(snap.total_spend),
-        sub: `${pctBudget}% of ${formatINR(snap.budget_limit)} limit`,
-      },
-      {
-        label: "Remaining Funds",
-        value: formatINR(snap.remaining_funds),
-        sub: snap.impact_summary.budget_delta < 0 ? `Budget cut ${formatINR(Math.abs(snap.impact_summary.budget_delta))}` : "Within cap",
-      },
-      {
-        label: "Attendees Served",
-        value: snap.total_attendees_served.toLocaleString("en-IN"),
-        sub: `of ${state.problem.total_attendees.toLocaleString("en-IN")} target`,
-      },
-      {
-        label: "Disruption Impact",
-        value: `${snap.impact_summary.moved_count} moved`,
-        sub: `${snap.impact_summary.cancelled_this_step} newly cancelled · ${snap.impact_summary.rescued_this_step} rescued`,
-      },
-      {
-        label: "Volunteer Staffing",
-        value: `${snap.assigned_volunteer_slots} shifts`,
-        sub: `${totalUnassigned}/${totalVols} volunteers unassigned overall`,
-      },
+      { label: "Events running", value: `${snap.active_events_count} of ${snap.rows.length}`, sub: `${snap.completed_events_count} done, ${snap.cancelled_events_count} cancelled` },
+      { label: "Money spent", value: formatINR(snap.total_spend), sub: `${formatINR(snap.remaining_funds)} left of ${formatINR(snap.budget_limit)}` },
+      { label: "Attendees covered", value: snap.total_attendees_served.toLocaleString("en-IN"), sub: `target ${state.problem.total_attendees.toLocaleString("en-IN")}` },
+      { label: "Events moved", value: `${snap.impact_summary.moved_count}`, sub: `${snap.impact_summary.cancelled_this_step} newly cancelled, ${snap.impact_summary.rescued_this_step} rescued` },
     ];
 
     document.getElementById("kpi-cards").innerHTML = kpis
@@ -157,50 +118,17 @@
 
   function renderScorePanel(snap) {
     const sc = snap.score;
-    const r = 44;
-    const circ = 2 * Math.PI * r;
-    const offset = circ * (1 - Math.min(100, Math.max(0, sc.total_score)) / 100);
     const bars = [
-      ["Completed Events", sc.completed_events_score, 30],
-      ["Budget Efficiency", sc.budget_efficiency_score, 20],
-      ["Resource Allocation", sc.resource_allocation_score, 20],
-      ["Disruption Adapt", sc.disruption_adaptation_score, 20],
+      ["Completed events", sc.completed_events_score, 30],
+      ["Budget use", sc.budget_efficiency_score, 20],
+      ["Staff and rooms", sc.resource_allocation_score, 20],
+      ["Handling problems", sc.disruption_adaptation_score, 20],
       ["Consistency", sc.consistency_score, 10],
     ];
-
-    document.getElementById("score-panel").innerHTML = `
-      <div class="score-ring">
-        <svg width="108" height="108" viewBox="0 0 108 108">
-          <circle cx="54" cy="54" r="${r}" stroke="rgba(148,163,184,0.16)" stroke-width="10" fill="none" />
-          <circle cx="54" cy="54" r="${r}" stroke="url(#scoreGrad)" stroke-width="10" fill="none"
-            stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"
-            transform="rotate(-90 54 54)" />
-          <defs>
-            <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#6366f1" />
-              <stop offset="100%" stop-color="#22d3ee" />
-            </linearGradient>
-          </defs>
-        </svg>
-        <div class="score-ring-text">
-          <div class="score-ring-num">${sc.total_score}</div>
-          <div class="score-ring-den">/ 100 pts</div>
-        </div>
-      </div>
-      <div class="score-bars">
-        ${bars
-          .map(
-            ([label, val, max]) => `
-          <div class="sbar-row">
-            <span>${label}</span>
-            <div class="sbar-track"><div class="sbar-fill" style="width:${(val / max) * 100}%"></div></div>
-            <span style="text-align:right;font-weight:700;">${val}/${max}</span>
-          </div>
-        `
-          )
-          .join("")}
-      </div>
-    `;
+    document.getElementById("score-summary").textContent = `Plan score: ${sc.total_score} out of 100`;
+    document.getElementById("score-panel").innerHTML = bars
+      .map(([label, val, max]) => `<div class="sbar-row"><span>${label}</span><div class="sbar-track"><div class="sbar-fill" style="width:${(val / max) * 100}%"></div></div><span>${val}/${max}</span></div>`)
+      .join("");
   }
 
   function renderFiltersVisibility() {
@@ -234,65 +162,23 @@
       return true;
     });
 
-    el.innerHTML = `
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Event</th>
-              <th>Prio</th>
-              <th>Attendees</th>
-              <th>Slot</th>
-              <th>Room &amp; Fit</th>
-              <th>Staffing</th>
-              <th>Status</th>
-              <th>Cost (Evt + Room)</th>
-              <th>Reason / Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows
-              .map((r) => {
-                const isMoved = moved.has(r.event_id);
-                const statusBadge =
-                  r.status === "completed"
-                    ? '<span class="badge badge-completed">Completed Fixed</span>'
-                    : r.status === "cancelled"
-                    ? '<span class="badge badge-cancelled">Cancelled</span>'
-                    : isMoved
-                    ? '<span class="badge badge-moved">Scheduled · Moved</span>'
-                    : '<span class="badge badge-scheduled">Scheduled</span>';
-                const fitPct = r.venue_capacity ? Math.min(100, Math.round((r.expected_attendees / r.venue_capacity) * 100)) : 0;
-                const roomHtml = r.venue_id
-                  ? `<div><strong>${esc(r.venue_id)}</strong> · ${esc(r.venue_name)}</div>
-                     <div style="font-size:11px;color:var(--muted);">${r.expected_attendees}/${r.venue_capacity} seats (${fitPct}%)</div>
-                     <div class="cap-bar"><div class="cap-fill" style="width:${fitPct}%"></div></div>`
-                  : '<span style="color:var(--muted);">—</span>';
-                const volsPreview = r.assigned_volunteers.length
-                  ? `${r.assigned_volunteers.length}/${r.min_volunteers} <span style="color:var(--muted);font-size:11px;">(${r.assigned_volunteers.slice(0, 3).join(", ")}${r.assigned_volunteers.length > 3 ? "…" : ""})</span>`
-                  : `0/${r.min_volunteers}`;
-                const costHtml = r.total_cost
-                  ? `<strong>${formatINR(r.total_cost)}</strong><div style="font-size:11px;color:var(--muted);">${formatINR(r.event_cost)} + ${formatINR(r.venue_cost)}</div>`
-                  : '<span style="color:var(--muted);">INR 0</span>';
-                return `
-                  <tr>
-                    <td><strong>${esc(r.event_id)}</strong> · ${esc(r.event_name)}<div style="font-size:11px;color:var(--muted);">${esc(r.category)}</div></td>
-                    <td><strong>${r.priority}</strong></td>
-                    <td>${r.expected_attendees}</td>
-                    <td>${r.slot_id ? `<strong>${esc(r.slot_id)}</strong><div style="font-size:11px;color:var(--muted);">${esc(r.slot_label)}</div>` : "—"}</td>
-                    <td>${roomHtml}</td>
-                    <td>${volsPreview}</td>
-                    <td>${statusBadge}</td>
-                    <td>${costHtml}</td>
-                    <td style="max-width:260px;font-size:12px;color:var(--muted);">${esc(r.notes || "On track")}</td>
-                  </tr>
-                `;
-              })
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
+    const sm = (t) => `<div class="sub">${t}</div>`;
+    const body = rows.map((r) => {
+      const [cls, text] = r.status === "completed" ? ["completed", "Done"]
+        : r.status === "cancelled" ? ["cancelled", "Cancelled"]
+        : moved.has(r.event_id) ? ["moved", "Moved"] : ["scheduled", "Upcoming"];
+      return `<tr>
+        <td><strong>${esc(r.event_name)}</strong>${sm(`${esc(r.event_id)}, ${esc(r.category)}, priority ${r.priority}`)}</td>
+        <td>${r.slot_id ? esc(r.slot_label) + sm(esc(r.slot_id)) : "—"}</td>
+        <td>${r.venue_id ? esc(r.venue_name) + sm(`${r.expected_attendees} of ${r.venue_capacity} seats`) : "—"}</td>
+        <td>${r.assigned_volunteers.length} of ${r.min_volunteers}${sm(esc(r.assigned_volunteers.join(", ")))}</td>
+        <td>${formatINR(r.total_cost || 0)}</td>
+        <td><span class="badge badge-${cls}">${text}</span>${r.notes ? sm(esc(r.notes)) : ""}</td>
+      </tr>`;
+    }).join("");
+    el.innerHTML = rows.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Event</th><th>Time</th><th>Room</th><th>Volunteers</th><th>Cost</th><th>Status</th></tr></thead><tbody>${body}</tbody></table></div>`
+      : `<p class="empty">No events match. Clear the search or choose “All events”.</p>`;
   }
 
   function renderMatrix(el, snap) {
@@ -378,7 +264,7 @@
                 <div style="flex:1;min-width:260px;">
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
                     <strong>${esc(c.event_id)} · ${esc(c.event_name)}</strong>
-                    <span class="badge ${badgeCls}">${esc(c.action)}</span>
+                    <span class="badge ${badgeCls}">${esc(c.action.replace(/_/g, " ").toLowerCase())}</span>
                   </div>
                   <div style="font-size:13px;color:var(--muted);">${esc(c.reason)}</div>
                 </div>
@@ -533,8 +419,14 @@
 
   function openModal() {
     const sel = document.getElementById("upd-complete-slot");
-    sel.innerHTML = `<option value="0">0 (None completed yet)</option>` +
-      state.problem.slots.map((s) => `<option value="${s.order}">${s.order} (${s.id} - ${s.label})</option>`).join("");
+    const p = state.problem;
+    const check = (group, id, name) => `<label><input type="checkbox" name="${group}" value="${esc(id)}" /> ${esc(name)}</label>`;
+    document.getElementById("upd-venues").innerHTML = p.venues.map((v) => check("venue", v.id, v.name)).join("");
+    document.getElementById("upd-events").innerHTML = p.events.map((e) => check("event", e.id, e.name)).join("");
+    document.getElementById("upd-speaker").innerHTML = `<option value="">None</option>` +
+      [...new Set(p.events.map((e) => e.speaker).filter(Boolean))].sort().map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    sel.innerHTML = `<option value="0">None yet</option>` +
+      state.problem.slots.map((s) => `<option value="${s.order}">Up to ${esc(s.label)}</option>`).join("");
     document.getElementById("crisis-modal").classList.add("open");
   }
 
@@ -605,11 +497,7 @@
 
   document.getElementById("crisis-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const parseList = (val) =>
-      val
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean);
+    const checked = (name) => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map((x) => x.value);
     const upd = {
       id: `custom-${Date.now()}`,
       title: document.getElementById("upd-title").value.trim() || "Custom Disruption",
@@ -618,14 +506,23 @@
       complete_through_slot_order: parseInt(document.getElementById("upd-complete-slot").value || "0", 10),
       budget_drop_percent: parseFloat(document.getElementById("upd-budget-pct").value || "0"),
       budget_drop_amount: parseInt(document.getElementById("upd-budget-amt").value || "0", 10),
-      cancelled_speakers: parseList(document.getElementById("upd-speaker").value),
-      closed_venue_ids: parseList(document.getElementById("upd-venues").value),
-      cancelled_event_ids: parseList(document.getElementById("upd-events").value),
+      cancelled_speakers: [document.getElementById("upd-speaker").value].filter(Boolean),
+      closed_venue_ids: checked("venue"),
+      cancelled_event_ids: checked("event"),
       removed_volunteer_ids: [],
     };
     state.problem.updates.push(upd);
     closeModal();
     recompute(state.problem.updates.length);
+  });
+
+  const menu = document.getElementById("file-menu");
+  document.addEventListener("click", (e) => {
+    if (!menu.contains(e.target) || e.target.closest("button")) menu.open = false;
+  });
+  menu.addEventListener("change", () => (menu.open = false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closeModal(); menu.open = false; }
   });
 
   loadPreset("full");
