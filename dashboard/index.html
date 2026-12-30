@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Crisis Manager — Festival Disruption Planner</title>
+  <title>Overview - Crisis Manager</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body data-page="overview">
   <div class="app-shell">
     <header class="topbar">
       <h1 id="problem-title">Festival planner</h1>
@@ -30,44 +30,21 @@
       </div>
     </header>
 
-    <!-- Sequential Crisis Timeline -->
-    <section id="timeline-bar" class="timeline-bar"></section>
-
-    <!-- Active Step Banner & Feasibility Audit -->
-    <section class="impact-banner">
-      <div>
-        <strong id="banner-title">Step 0</strong>
-        <p id="banner-desc"></p>
-      </div>
-      <div id="audit-badge" class="audit-badge audit-ok">0 VIOLATIONS · 100% FEASIBLE</div>
-    </section>
-
-    <!-- KPI Cards & 100-Point Case Score -->
+    <nav class="page-nav" aria-label="Pages"><a href="index.html" aria-current="page">Overview</a><a href="schedule.html">Schedule</a><a href="rooms.html">Room grid</a><a href="changes.html">What changed</a><a href="staff.html">Staff and rooms</a><a href="data.html">Input data</a></nav>
+    <section id="timeline-bar" class="timeline-bar" aria-label="Plan versions"></section>
+    <section class="impact-banner"><div><strong id="banner-title"></strong><p id="banner-desc"></p></div><div id="audit-badge" class="audit-badge"></div></section>
     <section class="kpi-cards" id="kpi-cards"></section>
-    <details class="score-box"><summary id="score-summary">Plan score</summary><div class="score-bars" id="score-panel"></div></details>
-
-    <!-- Workspace Tabs -->
-    <div class="tabs-bar">
-      <div class="tab-buttons">
-        <button class="tab-btn active" data-tab="schedule">Schedule</button>
-        <button class="tab-btn" data-tab="matrix">Room grid</button>
-        <button class="tab-btn" data-tab="changelog">What changed</button>
-        <button class="tab-btn" data-tab="resources">Staff and rooms</button>
-        <button class="tab-btn" data-tab="inputs">Input data</button>
-      </div>
-      <div class="filter-group" id="schedule-filters">
-        <select id="status-filter" class="select-input">
-          <option value="all">All events</option>
-          <option value="completed">Done</option>
-          <option value="scheduled">Upcoming</option>
-          <option value="moved">Moved</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-        <input id="search-input" class="search-input" type="text" placeholder="Search events or rooms" />
-      </div>
-    </div>
-
-    <main id="tab-content" class="panel"></main>
+    <section class="score-box whatif" id="whatif">
+      <h2>What if something goes wrong?</h2>
+      <p class="sub">Try it out. Your plan stays the same until you press “Add to plan”.</p>
+      <label for="wi-budget">Extra budget cut: <strong id="wi-pct">0%</strong></label>
+      <input id="wi-budget" type="range" min="0" max="60" step="5" value="0" />
+      <p>Tap a room to close it</p>
+      <div class="chips" id="wi-rooms"></div>
+      <p id="wi-result" class="wi-result" aria-live="polite"></p>
+      <button id="wi-apply" class="btn btn-primary" disabled>Add to plan</button>
+    </section>
+    <div class="score-box"><h2 id="score-summary">Plan score</h2><div class="score-bars" id="score-panel"></div></div>
   </div>
 
   <!-- Custom Disruption Modal -->

@@ -8,7 +8,7 @@
     problem: null,
     snapshots: [],
     selectedStep: 0,
-    activeTab: "schedule",
+    activeTab: document.body.dataset.page,
     statusFilter: "all",
     searchQuery: "",
   };
@@ -19,6 +19,23 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  const KEY = "crisis-manager-state";
+  // Keeps the plan when moving between pages.
+  function save() {
+    const data = JSON.stringify({ datasetKey: state.datasetKey, problem: state.problem, selectedStep: state.selectedStep });
+    try { sessionStorage.setItem(KEY, data); } catch (e) { console.warn("Could not save plan", e); }
+  }
+
+  function restore() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { console.warn("Could not restore plan", e); }
+    if (!saved) return loadPreset("full");
+    state.datasetKey = saved.datasetKey;
+    state.problem = saved.problem;
+    document.getElementById("dataset-select").value = saved.datasetKey;
+    recompute(saved.selectedStep);
   }
 
   function loadPreset(key) {
@@ -53,13 +70,83 @@
 
   function render() {
     const snap = currentSnap();
-    document.getElementById("problem-title").textContent = state.problem.name;
-    renderTimeline();
-    renderBanner(snap);
-    renderKPIs(snap);
-    renderScorePanel(snap);
-    renderFiltersVisibility();
-    renderTabContent(snap);
+    const has = (id) => document.getElementById(id);
+    has("problem-title").textContent = state.problem.name;
+    if (has("timeline-bar")) renderTimeline();
+    if (has("kpi-cards")) {
+      renderBanner(snap);
+      renderKPIs(snap);
+      renderScorePanel(snap);
+    }
+    if (has("tab-content")) renderTabContent(snap);
+    if (has("whatif")) renderWhatIf();
+    save();
+  }
+
+  // Front page simulator: runs the planner on a copy, so the real plan is untouched.
+  function renderWhatIf() {
+    const latest = state.snapshots[state.snapshots.length - 1];
+    const slider = document.getElementById("wi-budget");
+    const apply = document.getElementById("wi-apply");
+    const result = document.getElementById("wi-result");
+    const rooms = document.getElementById("wi-rooms");
+    const closed = new Set();
+    let update = null;
+
+    function preview() {
+      const pct = Number(slider.value);
+      document.getElementById("wi-pct").textContent = `${pct}%`;
+      apply.disabled = !pct && !closed.size;
+      if (apply.disabled) {
+        result.textContent = `Right now ${latest.active_events_count} events are running.`;
+        return;
+      }
+      update = {
+        id: `custom-${Date.now()}`,
+        title: "What-if change",
+        kind: "custom",
+        description: "Added from the what-if simulator.",
+        complete_through_slot_order: Math.max(0, ...state.problem.updates.map((u) => u.complete_through_slot_order || 0)),
+        budget_drop_percent: pct,
+        budget_drop_amount: 0,
+        cancelled_speakers: [],
+        closed_venue_ids: [...closed],
+        cancelled_event_ids: [],
+        removed_volunteer_ids: [],
+      };
+      const copy = JSON.parse(JSON.stringify(state.problem));
+      copy.updates.push(update);
+      const next = solveFestivalProblem(copy).pop();
+      const running = new Set(next.rows.filter((r) => r.status !== "cancelled").map((r) => r.event_id));
+      const lost = latest.rows.filter((r) => r.status !== "cancelled" && !running.has(r.event_id)).map((r) => r.event_name);
+      result.textContent =
+        `${next.active_events_count} events would run (now ${latest.active_events_count}). ` +
+        `${next.impact_summary.moved_count} would move. Spend: ${formatINR(next.total_spend)} of ${formatINR(next.budget_limit)}. ` +
+        (lost.length ? `You would lose: ${lost.join(", ")}.` : "No events are lost.");
+    }
+
+    const venues = latest.venues_snapshot || state.problem.venues;
+    rooms.innerHTML = venues
+      .filter((v) => v.available)
+      .map((v) => `<button class="chip" data-id="${esc(v.id)}" aria-pressed="false">${esc(v.name)}</button>`)
+      .join("");
+    rooms.querySelectorAll(".chip").forEach((chip) => {
+      chip.onclick = () => {
+        const id = chip.dataset.id;
+        const on = !closed.has(id);
+        if (on) closed.add(id);
+        else closed.delete(id);
+        chip.setAttribute("aria-pressed", String(on));
+        preview();
+      };
+    });
+    slider.value = 0;
+    slider.oninput = preview;
+    apply.onclick = () => {
+      state.problem.updates.push(update);
+      recompute(state.problem.updates.length);
+    };
+    preview();
   }
 
   function renderTimeline() {
@@ -129,13 +216,6 @@
     document.getElementById("score-panel").innerHTML = bars
       .map(([label, val, max]) => `<div class="sbar-row"><span>${label}</span><div class="sbar-track"><div class="sbar-fill" style="width:${(val / max) * 100}%"></div></div><span>${val}/${max}</span></div>`)
       .join("");
-  }
-
-  function renderFiltersVisibility() {
-    document.getElementById("schedule-filters").style.display = state.activeTab === "schedule" ? "flex" : "none";
-    document.querySelectorAll(".tab-btn").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-tab") === state.activeTab);
-    });
   }
 
   function renderTabContent(snap) {
@@ -438,20 +518,12 @@
   document.getElementById("dataset-select").addEventListener("change", (e) => loadPreset(e.target.value));
   document.getElementById("btn-reset").addEventListener("click", () => loadPreset(state.datasetKey));
 
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.activeTab = btn.getAttribute("data-tab");
-      renderFiltersVisibility();
-      renderTabContent(currentSnap());
-    });
-  });
-
-  document.getElementById("status-filter").addEventListener("change", (e) => {
+  document.getElementById("status-filter")?.addEventListener("change", (e) => {
     state.statusFilter = e.target.value;
     renderTabContent(currentSnap());
   });
 
-  document.getElementById("search-input").addEventListener("input", (e) => {
+  document.getElementById("search-input")?.addEventListener("input", (e) => {
     state.searchQuery = e.target.value;
     renderTabContent(currentSnap());
   });
@@ -525,5 +597,5 @@
     if (e.key === "Escape") { closeModal(); menu.open = false; }
   });
 
-  loadPreset("full");
+  restore();
 })();

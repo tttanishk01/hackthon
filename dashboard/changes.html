@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What changed - Crisis Manager</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-page="changelog">
+  <div class="app-shell">
+    <header class="topbar">
+      <h1 id="problem-title">Festival planner</h1>
+      <div class="controls-row">
+        <select id="dataset-select" class="select-input" aria-label="Choose festival">
+          <option value="full">Full festival (30 events)</option>
+          <option value="demo">Demo case</option>
+        </select>
+        <button id="btn-custom-crisis" class="btn btn-primary">Report a problem</button>
+        <details class="menu" id="file-menu">
+          <summary class="btn">Files</summary>
+          <div class="menu-list">
+            <label class="btn">Upload data (JSON or CSV)<input id="file-upload" type="file" accept=".json,.csv" hidden /></label>
+            <button id="btn-export-md" class="btn">Download report</button>
+            <button id="btn-export-csv" class="btn">Download schedule (CSV)</button>
+            <button id="btn-export-json" class="btn">Download all steps (JSON)</button>
+            <button id="btn-download-input" class="btn">Download input data</button>
+            <button id="btn-reset" class="btn">Start over</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <nav class="page-nav" aria-label="Pages"><a href="index.html">Overview</a><a href="schedule.html">Schedule</a><a href="rooms.html">Room grid</a><a href="changes.html" aria-current="page">What changed</a><a href="staff.html">Staff and rooms</a><a href="data.html">Input data</a></nav>
+    <section id="timeline-bar" class="timeline-bar" aria-label="Plan versions"></section>
+    <div class="tabs-bar"><h2>What changed</h2>
+    </div>
+    <main id="tab-content" class="panel"></main>
+  </div>
+
+  <!-- Custom Disruption Modal -->
+  <div id="crisis-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="margin:0;font-size:18px;">Report a problem</h2>
+        <button id="btn-close-modal" class="btn" style="padding:5px 10px;">✕</button>
+      </div>
+      <p style="margin:6px 0 0;font-size:13px;color:var(--muted);">
+        Fill in only what changed. Finished events stay as they are.
+      </p>
+      <form id="crisis-form" class="form-grid">
+        <label class="form-field full">What happened?<input id="upd-title" type="text" value="New problem" required /></label>
+        <label class="form-field full">Which time slots are already over?<select id="upd-complete-slot"></select></label>
+        <label class="form-field">Budget cut (%)<input id="upd-budget-pct" type="number" min="0" max="90" value="0" /></label>
+        <label class="form-field">Budget cut (₹ amount)<input id="upd-budget-amt" type="number" min="0" step="1000" value="0" /></label>
+        <label class="form-field full">Speaker who cancelled<select id="upd-speaker"></select></label>
+        <fieldset class="form-field full"><legend>Rooms that are closed</legend><div class="checks" id="upd-venues"></div></fieldset>
+        <fieldset class="form-field full"><legend>Events that are cancelled</legend><div class="checks" id="upd-events"></div></fieldset>
+        <div class="form-field full" style="flex-direction:row;justify-content:flex-end;gap:10px;margin-top:6px;">
+          <button type="button" id="btn-cancel-modal" class="btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Update the plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./datasets.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
