@@ -32,3 +32,6 @@ pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload --port 8000
 ```
 Then visit `http://localhost:8000`.
+
+### 5. Deploy to Render
+This repository includes a Render Blueprint at [`render.yaml`](./render.yaml). In Render, choose **New → Blueprint**, connect this GitHub repository, and apply the `crisis-manager` web service. Render will install the backend requirements, start the FastAPI app, and use `/api/health` for health checks. The dashboard is served by the same service.
